@@ -1571,8 +1571,9 @@ import { adminData, saveRecord, removeRecord, optionalField, publishExistingMemb
     editCell: showForm,
     onMemberSaved: () => { data = adminData(); renderFilters(); render(); cellDetail.refresh(); }
   }) : null;
-  if (cellDetail || key === 'escalas') window.Ekklesia.store.subscribe(() => {
+  if (cellDetail || ['escalas', 'membros', 'ministerios'].includes(key)) window.Ekklesia.store.subscribe(() => {
     data = adminData();
+    if (key === 'membros') renderFilters();
     render();
     cellDetail?.refresh();
   });

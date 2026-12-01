@@ -48,6 +48,20 @@ export async function initializeAdmin(profile) {
     tenancyReady,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
   };
+  if (activeChurchId && ['membros', 'ministerios', 'celulas'].includes(document.body.dataset.page)) {
+    const source = query(collection(db, 'membros'), where('igrejaId', '==', activeChurchId));
+    const unsubscribe = onSnapshot(source, snapshot => {
+      cache.membros = rows(snapshot);
+      publish();
+    }, () => {
+      const toast = document.querySelector('#toast');
+      if (toast) {
+        toast.textContent = 'A atualização automática dos membros foi interrompida. Recarregue a página para tentar novamente.';
+        toast.hidden = false;
+      }
+    });
+    window.addEventListener('pagehide', unsubscribe, {once:true});
+  }
   window.Ekklesia.schemas.escalas.fields = [
     ['tipo', 'Tipo de evento', 'select', ['Culto', 'Ensaio', 'Evento']],
     ...window.Ekklesia.schemas.escalas.fields
@@ -206,6 +220,12 @@ export async function readMemberData(uid) {
   const names = ['ministerios', 'celulas', 'escalas', 'campanhas', 'comunidadeMembros'];
   const results = await Promise.all(names.map(async name => [name, await readCollection(name)]));
   return { ...Object.fromEntries(results), disponibilidades: await readCollection('disponibilidades', where('usuarioId', '==', uid)) };
+}
+export function subscribeMemberDirectory(onChange, onError = () => {}) {
+  const conditions = activeChurchId ? [where('igrejaId', '==', activeChurchId)] : [];
+  return onSnapshot(query(collection(db, 'comunidadeMembros'), ...conditions), snapshot => {
+    onChange(rows(snapshot));
+  }, onError);
 }
 export async function saveOwnAvailability(scaleId, observation, expected) {
   if (!auth.currentUser) throw new Error('Entre novamente para informar disponibilidade.');

@@ -1,6 +1,6 @@
 import { auth } from './firebase-config.js';
 import { readProfile, isActiveUser, isAdministrator, logout } from './auth-service.js';
-import { readMemberData, saveOwnAvailability, cancelAvailability } from './community-service.js';
+import { readMemberData, subscribeMemberDirectory, saveOwnAvailability, cancelAvailability } from './community-service.js';
 import { normalize, eventStart, isOpenWorship, availabilityState, safePaymentUrl, cellParticipants } from './community-model.js';
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +9,7 @@ const empty = text => '<p class="empty">' + escape(text) + '</p>';
 let data = null;
 let busy = false;
 let loadedAt = 0;
+let unsubscribeMemberDirectory = null;
 const groupCache = new Map();
 function message(text, target = '#portal-message', success = false) {
   const element = $(target); element.textContent = text; element.hidden = false;
@@ -87,6 +88,11 @@ async function refresh() {
   try {
     const next = await readMemberData(auth.currentUser.uid);
     data = next; groupCache.clear(); render(); selectWorship($('#worship-select').value);
+    if (!unsubscribeMemberDirectory) unsubscribeMemberDirectory = subscribeMemberDirectory(members => {
+      if (!data) return;
+      data.comunidadeMembros = members;
+      groupCache.clear(); render();
+    }, () => message('A atualização automática dos participantes foi interrompida. Use “Atualizar dados” para carregar a lista novamente.'));
     loadedAt = Date.now(); $('#portal-message').hidden = true;
   } catch (error) { message(errorText(error) + (data ? ' A tela mantém a última leitura; atualize antes de agir.' : ' Clique em Atualizar dados para tentar novamente.')); }
   finally { busy = false; $('#refresh').disabled = false; }
@@ -154,6 +160,7 @@ $('#logout').onclick = async () => {
   catch { message('Não foi possível sair. Tente novamente.'); $('#logout').disabled = false; }
 };
 window.addEventListener('hashchange', navigate);
+window.addEventListener('pagehide', () => unsubscribeMemberDirectory?.(), {once:true});
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 try {
   await auth.authStateReady();
