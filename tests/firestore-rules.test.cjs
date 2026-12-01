@@ -17,7 +17,7 @@ test('regras: leitura por perfil, privacidade e disponibilidades próprias', { s
     await environment.withSecurityRulesDisabled(async context => {
       const db = context.firestore();
       for (const [uid, perfil, status] of [['admin', 'administrador', 'ativo'], ['a', 'membro', 'ativo'], ['b', 'membro', 'ativo'], ['pending', 'membro', 'pendente'], ['inactive', 'membro', 'inativo']]) {
-        await setDoc(doc(db, 'usuarios', uid), { nome: uid, perfil, status });
+        await setDoc(doc(db, 'usuarios', uid), { nome: uid === 'a' ? 'Ana' : uid, perfil, status });
       }
       await setDoc(doc(db, 'usuarios', 'church-admin-a'), { nome: 'Admin A', perfil: 'administrador', status: 'ativo', igrejaId: 'church-a' });
       await setDoc(doc(db, 'usuarios', 'church-admin-b'), { nome: 'Admin B', perfil: 'administrador', status: 'ativo', igrejaId: 'church-b' });
@@ -56,13 +56,13 @@ test('regras: leitura por perfil, privacidade e disponibilidades próprias', { s
       await assertFails(deleteDoc(doc(a, name, 'attempt')));
     }
     await assertFails(updateDoc(doc(a, 'usuarios', 'a'), { perfil: 'administrador' }));
-    await assertSucceeds(updateDoc(doc(a, 'usuarios', 'a'), { nome: 'a', telefone: '81999990000', descricao: 'Apresentação', foto: '' }));
+    await assertSucceeds(updateDoc(doc(a, 'usuarios', 'a'), { nome: 'Ana', telefone: '81999990000', descricao: 'Apresentação', foto: '' }));
     await assertFails(updateDoc(doc(a, 'usuarios', 'a'), { igrejaId: 'outra-igreja' }));
     await assertFails(updateDoc(doc(a, 'usuarios', 'a'), { status: 'ativo', perfil: 'administrador' }));
     await assertFails(updateDoc(doc(a, 'usuarios', 'a'), { foto: 'https://example.com/foto.png' }));
     await assertFails(updateDoc(doc(a, 'usuarios', 'b'), { telefone: '81999990000' }));
     await assertFails(getDoc(doc(a, 'usuarios', 'b')));
-    const response = { usuarioId: 'a', escalaId: 'future', nome: 'a', cultoNome: 'Culto', data: '2099-01-01', horario: '19:00', local: 'Templo', disponivel: true, observacao: '', atualizadoEm: serverTimestamp() };
+    const response = { usuarioId: 'a', escalaId: 'future', nome: 'Ana', cultoNome: 'Culto', data: '2099-01-01', horario: '19:00', local: 'Templo', disponivel: true, observacao: '', atualizadoEm: serverTimestamp() };
     await assertSucceeds(setDoc(doc(a, 'disponibilidades', 'a_future'), response));
     await assertFails(getDoc(doc(b, 'disponibilidades', 'a_future')));
     await assertFails(getDocs(collection(a, 'disponibilidades')));

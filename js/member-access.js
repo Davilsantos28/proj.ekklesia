@@ -27,6 +27,7 @@ export async function saveMemberAccess(id,input,leader) {
   let account=null;let uid=before.usuarioId||'';
   if(!leader){
    for(const[field]of window.Ekklesia.schemas.membros.fields)if(!['ministerio','celula','banda'].includes(field))value[field]=String(input[field]??before[field]??'').trim();
+   value.funcoes=[...new Set(String(input.funcoesTexto??before.funcoesTexto??'').split(/[\n,;]/).map(item=>item.trim()).filter(Boolean))].slice(0,50);
    uid=selectedUid||before.usuarioId||'';
    if(before.usuarioId&&uid!==before.usuarioId)throw new Error('O vínculo com a conta existente não pode ser trocado por este formulário.');
    if(!['membro','lider'].includes(input.funcao))throw new Error('Função inválida.');

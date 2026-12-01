@@ -10,6 +10,7 @@ const result = $('#agent-result');
 const scaleSelect = $('#agent-scale');
 let gateway;
 let busy = false;
+let lastAnalysis = null;
 
 function message(text, error = false) {
   status.textContent = text;
@@ -77,6 +78,7 @@ function section(title, entries) {
 }
 
 function render(analysis) {
+  lastAnalysis = analysis;
   const {scale, metrics: m} = analysis;
   result.replaceChildren(node('h3', scale.name), node('p', scale.date.split('-').reverse().join('/') + ' às ' + scale.time));
   const metrics = node('dl', '');
@@ -99,18 +101,34 @@ function render(analysis) {
   section('Sugestões de distribuição', analysis.suggestions.map(item => item.member + ' · ' + item.slot + ' — ' + item.reason));
   section('Limitações dos dados', analysis.limitations);
   result.append(node('p', 'Revise as recomendações antes de definir a escala.'));
+  if (analysis.suggestions.length) {
+    const apply = node('button', 'Aplicar sugestões à escala');
+    apply.type = 'button';
+    apply.className = 'button';
+    apply.id = 'agent-apply-suggestions';
+    apply.addEventListener('click', () => run(async () => {
+      message('Conferindo novamente os vínculos e as disponibilidades…');
+      const session = await gateway.getSession();
+      assertAdmin(session);
+      const count = await gateway.applySuggestions(lastAnalysis, session);
+      apply.hidden = true;
+      message(`${count} sugestão(ões) adicionada(s) à escala. Confira a lista antes de avisar a equipe.`);
+    }));
+    result.append(apply);
+  }
   result.hidden = false;
 }
 
 function open(preferred = '') {
   if (dialog.open || busy) return;
   result.hidden = true;
+  lastAnalysis = null;
   analyze.hidden = true;
   submit.textContent = 'Analisar escala';
   message('');
   dialog.showModal();
   if (!appCheckSiteKey) {
-    message('A análise está indisponível porque a chave pública do App Check não foi configurada para este app.');
+    message('IA bloqueada: falta a Site Key pública do reCAPTCHA Enterprise em js/firebase-config.js. Encontre-a em Firebase Console → App Check → app Web.');
     return;
   }
   run(async () => {
@@ -139,6 +157,7 @@ analyze.addEventListener('submit', event => {
   if (!scaleId) return;
   run(async () => {
     result.hidden = true;
+    lastAnalysis = null;
     message('Consultando registros e solicitando a análise ao Gemini…');
     render(await analyzeScale({scaleId, ...gateway}));
     message('Análise concluída.');

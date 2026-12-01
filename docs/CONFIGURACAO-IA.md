@@ -15,21 +15,25 @@ O assistente fica disponível para administradores na tela **Configurações**. 
 
 O agente usa a sessão já autenticada e verifica no Firestore se o perfil é de administrador ativo com `igrejaId`. As leituras de `escalas`, `disponibilidades`, `usuarios` e `membros` usam as permissões existentes. São considerados eventos que se sobrepõem no mesmo dia e até 90 dias de escalas concluídas. Sem horário de término, só se comparam inícios coincidentes.
 
-O JavaScript calcula os indicadores e dá códigos temporários aos candidatos e vagas. O Gemini 3.5 Flash-Lite recebe esses códigos, totais e restrições operacionais. Nomes, contatos, observações e identificadores do Firestore ficam na aplicação. A resposta precisa ter o formato estruturado esperado. Uma distribuição com pessoa inexistente, indisponível, repetida ou incompatível com a vaga é rejeitada. O aplicativo também descarta a análise se os dados relevantes mudarem durante a chamada. A execução é somente leitura.
+O JavaScript calcula os indicadores e dá códigos temporários aos candidatos e vagas. O Gemini 3.5 Flash-Lite recebe esses códigos, totais e restrições operacionais. Nomes, contatos, observações e identificadores do Firestore ficam na aplicação. A resposta precisa ter o formato estruturado esperado. Uma distribuição com pessoa inexistente, indisponível, repetida ou incompatível com a vaga é rejeitada. O aplicativo também descarta a análise se a sessão ou a escala mudar durante a chamada.
+
+O administrador pode revisar as sugestões e escolher **Aplicar sugestões à escala**. Antes de gravar, o sistema confere novamente a igreja, o vínculo da pessoa, o status ativo, a disponibilidade e a versão da escala. As designações existentes são preservadas; as novas são acrescentadas em uma transação. A ação não envia aviso aos membros.
+
+Para permitir correspondência por função, cadastre em **Membros** as funções que cada pessoa pode exercer, uma por linha. Na escala, informe **Funções necessárias**, também uma por linha e na quantidade compatível com os serviços previstos. Se a escala não tiver funções estruturadas, a IA pode sugerir vagas genéricas.
 
 O sistema diferencia respostas canceladas, respostas que precisam de reconfirmação e designações formais. A disponibilidade atual registra aceite ou cancelamento. Uma contagem de indisponibilidades explícitas só é possível se esse dado estiver cadastrado. As designações e funções específicas são usadas quando a escala contém `designacoes` e `vagas` e o membro tem `funcoes`. A descrição de equipe em texto livre não comprova designações.
 
 ## Como demonstrar e verificar
 
 1. Sirva a raiz do projeto com `py -m http.server 8000 --bind 127.0.0.1` e abra `http://localhost:8000`. Use uma igreja de teste com Firebase AI Logic e App Check configurados.
-2. Entre como administrador, crie uma escala futura do tipo **Culto** e defina o número de serviços. Em uma sessão de membro da mesma igreja, confirme disponibilidade para esse culto.
-3. Volte à área administrativa e abra **Escalas → Analisar disponibilidades com IA**. Selecione o culto e confira o total de pessoas disponíveis, a diferença para os serviços previstos e as sugestões retornadas.
+2. Entre como administrador, cadastre funções nos membros e crie um culto futuro com os serviços previstos. Em uma sessão de membro da mesma igreja, confirme disponibilidade para esse culto.
+3. Volte à área administrativa e abra **Escalas → Analisar disponibilidades com IA**. Selecione o culto, confira a análise e as sugestões e aplique-as se estiverem corretas.
 4. Cancele uma disponibilidade ou altere o horário do culto. Confira a atualização do contador administrativo e execute outra análise para testar a reconfirmação.
 5. Abra **Células** e use o ícone de olho. Confira as abas, os filtros de participantes e o retorno à lista. Para testar o cadastro, faça uma solicitação como membro e aprove-a em **Solicitações**. Para um cadastro anteriormente aprovado, use **Conferir vínculo em Membros** na solicitação.
 
 O projeto traz `firestore.rules` com o vínculo obrigatório na aprovação e a projeção autorizada de `celulaId`. Valide a versão no emulador e compare com as regras publicadas antes de implantar. A correção de cadastro requer as regras atualizadas e a migração de igreja já concluída. O agente usa as permissões de leitura administrativas existentes.
 
-`node --test tests/agente-escalas.test.mjs` testa o cálculo, o isolamento e a validação de respostas simuladas. A chave pública de App Check vazia impede a execução da integração real. O contador em tempo real está na visão administrativa. Para Líder e Membro, é necessária uma projeção agregada confiável com leitura por igreja, mantendo a coleção de respostas individuais protegida.
+`node --experimental-vm-modules --test tests/agente-escalas.test.mjs` testa o cálculo, o isolamento e a validação de respostas simuladas. A chave pública de App Check precisa estar preenchida em `js/firebase-config.js` para executar a integração real. O contador em tempo real está na visão administrativa. Para Líder e Membro, é necessária uma projeção agregada confiável com leitura por igreja, mantendo a coleção de respostas individuais protegida.
 
 ## Arquivos da implementação
 

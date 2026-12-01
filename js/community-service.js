@@ -1,7 +1,7 @@
 import './dados.js';
 import { db, auth } from './firebase-config.js';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, writeBatch, runTransaction, serverTimestamp, Timestamp, setDoc } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { publicMember, eventStart, isOpenWorship, safePaymentUrl } from './community-model.js';
+import { publicMember, eventStart, isOpenWorship, safePaymentUrl, normalize } from './community-model.js';
 
 const modules = ['membros', 'bandas', 'ministerios', 'celulas', 'escalas', 'campanhas'];
 let cache = {};
@@ -13,6 +13,11 @@ let tenancyReady = true;
 const listeners = new Set();
 const clone = value => structuredClone(value);
 const rows = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
+const lines = value => [...new Set(String(value || '').split(/[\n,;]/).map(item => item.trim()).filter(Boolean))].slice(0, 50);
+function vacancyId(name, occurrence) {
+  const slug = normalize(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'funcao';
+  return `vaga-${slug}-${occurrence}`;
+}
 function publish() { for (const listener of listeners) listener(); }
 export async function readCollection(name, ...conditions) {
   const scopedConditions = activeChurchId ? [...conditions, where('igrejaId', '==', activeChurchId)] : conditions;
@@ -100,8 +105,30 @@ export async function saveRecord(module, record, editing = false) {
   const reference = editing ? doc(db, module, record.id) : doc(collection(db, module));
   const value = {};
   for (const [field] of window.Ekklesia.schemas[module].fields) value[field] = record[field] ?? '';
+  if (module === 'membros') {
+    const source = record.funcoesTexto ?? (Array.isArray(record.funcoes) ? record.funcoes.join('\n') : '');
+    value.funcoesTexto = source;
+    value.funcoes = lines(source);
+  }
   if (activeChurchId) value.igrejaId = activeChurchId;
   if (module === 'escalas') {
+    const previous = editing ? cache.escalas.find(item => item.id === record.id) : null;
+    const source = record.funcoesVagas ?? (Array.isArray(record.vagas) ? record.vagas.map(item => item.funcao).join('\n') : '');
+    value.funcoesVagas = source;
+    const requested = lines(source);
+    const used = new Set();
+    value.vagas = requested.map((funcao, index) => {
+      const old = previous?.vagas?.find(item => !used.has(item.id) && normalize(item.funcao) === normalize(funcao));
+      const occurrence = requested.slice(0, index + 1).filter(item => normalize(item) === normalize(funcao)).length;
+      const id = old?.id || vacancyId(funcao, occurrence);
+      used.add(id);
+      return {id, funcao};
+    });
+    const activeAssignments = Array.isArray(previous?.designacoes) ? previous.designacoes.filter(item =>
+      item?.membroId && !/^(cancelad[ao]|recusad[ao]|removid[ao]|pendente)$/i.test(item.status || '')) : [];
+    if (activeAssignments.some(item => item.vagaId && !value.vagas.some(vacancy => vacancy.id === item.vagaId))) {
+      throw new Error('Remova ou realoque as designações existentes antes de retirar uma função da escala.');
+    }
     const start = eventStart(value);
     if (!start) throw new Error('Informe uma data e um horário válidos.');
     value.inicioEm = Timestamp.fromDate(start);

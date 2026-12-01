@@ -1,10 +1,11 @@
 import {getGenerativeModel, Schema} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import {collection, doc, getDocFromServer, getDocsFromServer, limit, query, where} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import {collection, doc, getDocFromServer, getDocsFromServer, limit, query, where, runTransaction} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {auth, db} from './firebase-config.js';
 import {isAdministrator, readProfile} from './auth-service.js';
 import {getChurchAI} from './ai-text-service.js';
-import {AgentError, assertAdmin, belongsTo, validId} from './agente-escalas.mjs';
-import {openScale} from './scale-indicators.js';
+import {AgentError, assertAdmin, belongsTo, validId, scaleVersion} from './agente-escalas.mjs';
+import {assignments, openScale} from './scale-indicators.js';
+import {normalize} from './community-model.js';
 
 export async function getSession() {
   const user = auth.currentUser;
@@ -25,7 +26,7 @@ export async function listScales() {
   const session = await getSession();
   assertAdmin(session);
   const rows = await scopedRows('escalas', session.igrejaId);
-  return rows.filter(scale => belongsTo(scale, session.igrejaId) && openScale(scale))
+  return rows.filter(scale => scale.tipo === 'Culto' && belongsTo(scale, session.igrejaId) && openScale(scale))
     .sort((a,b) => (a.data + a.horario).localeCompare(b.data + b.horario));
 }
 
@@ -35,7 +36,7 @@ export async function read(igrejaId, scaleId, now) {
   if (session.igrejaId !== igrejaId || !validId(scaleId)) throw new AgentError('unauthorized', 'Escala inválida para esta igreja.');
   const scales = await scopedRows('escalas', igrejaId);
   const scale = scales.find(item => item.id === scaleId);
-  if (!scale || !openScale(scale, now)) throw new AgentError('missing', 'A escala não está aberta na sua igreja.');
+  if (!scale || scale.tipo !== 'Culto' || !openScale(scale, now)) throw new AgentError('missing', 'Selecione um culto futuro aberto da sua igreja.');
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - 90);
   const otherScales = scales.filter(item => item.id !== scaleId &&
@@ -101,4 +102,87 @@ export async function generate(context, expectedSession) {
   }, {timeout: 45000});
   const result = await model.generateContent(JSON.stringify(context));
   return result.response.text();
+}
+
+export async function applySuggestions(analysis, expectedSession) {
+  const session = await getSession();
+  assertAdmin(session);
+  if (session.uid !== expectedSession?.uid || session.igrejaId !== expectedSession?.igrejaId ||
+      analysis?.churchId !== session.igrejaId || !validId(analysis?.scaleId)) {
+    throw new AgentError('unauthorized', 'A sessão mudou. Analise a escala novamente.');
+  }
+  const suggestions = analysis.suggestions;
+  if (!Array.isArray(suggestions) || !suggestions.length || suggestions.length > 100) {
+    throw new AgentError('invalid-response', 'Não há sugestões válidas para aplicar.');
+  }
+
+  const scaleRef = doc(db, 'escalas', analysis.scaleId);
+  await runTransaction(db, async transaction => {
+    const scaleSnapshot = await transaction.get(scaleRef);
+    if (!scaleSnapshot.exists()) throw new AgentError('missing', 'A escala não existe mais.');
+    const scale = scaleSnapshot.data();
+    if (scale.tipo !== 'Culto' || !belongsTo(scale, session.igrejaId) || !openScale(scale) ||
+        scaleVersion(scale) !== analysis.scaleVersion) {
+      throw new AgentError('stale', 'A escala mudou depois da análise. Analise novamente antes de aplicar.');
+    }
+
+    const memberIds = suggestions.map(item => item.memberId);
+    const userIds = suggestions.map(item => item.userId);
+    if (memberIds.some(id => !validId(id)) || userIds.some(id => !validId(id)) ||
+        new Set(memberIds).size !== memberIds.length || new Set(userIds).size !== userIds.length) {
+      throw new AgentError('invalid-response', 'Há uma pessoa inválida ou repetida nas sugestões.');
+    }
+    const memberSnapshots = await Promise.all(memberIds.map(id => transaction.get(doc(db, 'membros', id))));
+    const userSnapshots = await Promise.all(userIds.map(id => transaction.get(doc(db, 'usuarios', id))));
+    const availabilitySnapshots = await Promise.all(userIds.map(id =>
+      transaction.get(doc(db, 'disponibilidades', id + '_' + analysis.scaleId))));
+    const existing = assignments(scale);
+    const assignedMembers = new Set(existing.map(item => item.membroId));
+    const assignedSlots = new Set(existing.map(item => item.vagaId).filter(Boolean));
+    const usedSlots = new Set();
+    const additions = suggestions.map((suggestion, index) => {
+      const memberSnapshot = memberSnapshots[index];
+      const userSnapshot = userSnapshots[index];
+      const availabilitySnapshot = availabilitySnapshots[index];
+      if (!memberSnapshot.exists() || !userSnapshot.exists() || !availabilitySnapshot.exists()) {
+        throw new AgentError('stale', 'Uma pessoa ou disponibilidade mudou. Analise novamente.');
+      }
+      const member = memberSnapshot.data();
+      const user = userSnapshot.data();
+      const availability = availabilitySnapshot.data();
+      if (member.igrejaId !== session.igrejaId || member.usuarioId !== suggestion.userId ||
+          !['ativo', 'ativa'].includes(String(member.status || '').toLowerCase()) ||
+          user.igrejaId !== session.igrejaId || user.status !== 'ativo' ||
+          !['membro', 'lider'].includes(user.perfil) || user.membroId !== suggestion.memberId ||
+          availability.igrejaId !== session.igrejaId || availability.usuarioId !== suggestion.userId ||
+          availability.escalaId !== analysis.scaleId || availability.disponivel !== true ||
+          availability.data !== scale.data || availability.horario !== scale.horario) {
+        throw new AgentError('stale', 'A pessoa ou a disponibilidade mudou. Analise novamente.');
+      }
+      if (assignedMembers.has(suggestion.memberId)) {
+        throw new AgentError('stale', 'Uma pessoa já foi escalada. Analise novamente.');
+      }
+      if (suggestion.vacancyId) {
+        const vacancy = (scale.vagas || []).find(item => item.id === suggestion.vacancyId);
+        if (!vacancy || normalize(vacancy.funcao) !== normalize(suggestion.function) ||
+            assignedSlots.has(suggestion.vacancyId) || usedSlots.has(suggestion.vacancyId) ||
+            !Array.isArray(member.funcoes) || !member.funcoes.some(role => normalize(role) === normalize(vacancy.funcao))) {
+          throw new AgentError('stale', 'Uma vaga ou função mudou. Analise novamente.');
+        }
+        usedSlots.add(suggestion.vacancyId);
+      }
+      assignedMembers.add(suggestion.memberId);
+      return {
+        membroId: suggestion.memberId,
+        usuarioId: suggestion.userId,
+        nome: member.nome,
+        ...(suggestion.vacancyId ? {vagaId: suggestion.vacancyId, funcao: suggestion.function} : {}),
+        status: 'Confirmada',
+        origem: 'IA',
+        aplicadaEm: new Date()
+      };
+    });
+    transaction.update(scaleRef, {designacoes: [...(scale.designacoes || []), ...additions]});
+  });
+  return suggestions.length;
 }

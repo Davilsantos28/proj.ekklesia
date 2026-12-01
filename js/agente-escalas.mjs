@@ -21,6 +21,14 @@ export function belongsTo(row, igrejaId) {
   return row.igrejaId === igrejaId;
 }
 
+export function scaleVersion(scale) {
+  return JSON.stringify({
+    igrejaId: scale.igrejaId, tipo: scale.tipo, data: scale.data, horario: scale.horario,
+    status: scale.status, servicos: scale.servicos,
+    vagas: scale.vagas || [], designacoes: scale.designacoes || []
+  });
+}
+
 function prepare({scale, members, responses, otherScales}, igrejaId, scaleId, now) {
   if (!scale || scale.id !== scaleId || !belongsTo(scale, igrejaId)) {
     throw new AgentError('missing', 'Escala não encontrada na sua igreja.');
@@ -44,8 +52,7 @@ function prepare({scale, members, responses, otherScales}, igrejaId, scaleId, no
   }
   const assigned = new Set(stats.assigned.map(id => accountByMember.get(id)));
   const hasAssignments = stats.assigned.length > 0 || overlapping.some(item => activeAssignments(item).length);
-  const eligible = stats.available.filter(id => !assigned.has(id) && !conflicts.has(id) &&
-    (!hasAssignments || memberById.get(id).membroId)).sort();
+  const eligible = stats.available.filter(id => memberById.get(id).membroId && !assigned.has(id) && !conflicts.has(id)).sort();
   const history = new Map();
   const completed = otherScales.filter(other => other.status === 'Concluída' && eventStart(other) && eventStart(other) < now);
   for (const other of completed) {
@@ -75,6 +82,8 @@ function prepare({scale, members, responses, otherScales}, igrejaId, scaleId, no
     return {
       code: 'P' + (index + 1),
       name: member.nome || 'Membro sem nome',
+      userId: id,
+      memberId: member.membroId,
       allowed: vacancies.flatMap((slot, i) => !slot.funcao ||
         (Array.isArray(member.funcoes) && member.funcoes.includes(slot.funcao)) ? ['V' + (i + 1)] : []),
       sameMinistry: member.ministerio && scale.ministerio && normalize(scale.ministerio) !== 'geral'
@@ -96,13 +105,18 @@ function prepare({scale, members, responses, otherScales}, igrejaId, scaleId, no
   if (!scale.horarioFim) limitations.push('Sem horário final, só é possível detectar inícios coincidentes.');
   if (suggestionsLimited) limitations.push('O volume de vagas ou candidatos excede o limite de sugestões desta análise.');
   if (hasAssignments && stats.available.some(id => !memberById.get(id).membroId)) {
-    limitations.push('Contas sem cadastro de membro vinculado não entram nas sugestões quando há designações a conferir.');
+    limitations.push('Contas sem cadastro de membro vinculado não podem ser incluídas na escala.');
+  } else if (stats.available.some(id => !memberById.get(id).membroId)) {
+    limitations.push('Contas sem cadastro de membro vinculado não podem ser incluídas na escala.');
   }
   if (remaining.length && !candidates.some(candidate => candidate.allowed.length)) {
     limitations.push('Não há candidatos com funções cadastradas que correspondam às vagas abertas.');
   }
   return {
     scale: {name: scale.nome || 'Escala sem nome', date: scale.data, time: scale.horario},
+    churchId: igrejaId,
+    scaleId,
+    scaleVersion: scaleVersion(scale),
     metrics, candidates, vacancies, limitations,
     // Dados enviados ao Gemini. Nomes, contatos, observações e IDs ficam no sistema.
     modelInput: {
@@ -133,6 +147,10 @@ function validateResponse(raw, context) {
     usedSlots.add(item.vaga);
     return {
       member: candidate.name,
+      userId: candidate.userId,
+      memberId: candidate.memberId,
+      vacancyId: context.vacancies[Number(item.vaga.slice(1)) - 1]?.id || null,
+      function: context.vacancies[Number(item.vaga.slice(1)) - 1]?.funcao || '',
       slot: context.vacancies[Number(item.vaga.slice(1)) - 1].funcao || 'Vaga ' + item.vaga.slice(1),
       reason: item.justificativa
     };
@@ -162,5 +180,6 @@ export async function analyzeScale({scaleId, getSession, read, generate, now = (
     throw new AgentError('stale', 'Os dados da escala mudaram durante a análise. Solicite uma nova análise.');
   }
   const {scale, metrics, limitations} = snapshot;
-  return {scale, metrics, limitations, ...validateResponse(raw, snapshot)};
+  return {scale, metrics, limitations, churchId: session.igrejaId, scaleId,
+    scaleVersion: snapshot.scaleVersion, ...validateResponse(raw, snapshot)};
 }

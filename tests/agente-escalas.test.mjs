@@ -34,6 +34,11 @@ test('calcula demanda e valida distribuição com candidatos suficientes', async
   };
   const result = await analyzeScale(options);
   assert.equal(result.suggestions[0].member, 'Pessoa m1');
+  assert.equal(result.suggestions[0].userId, 'm1');
+  assert.equal(result.suggestions[0].memberId, 'cad-m1');
+  assert.equal(result.churchId, 'i1');
+  assert.equal(result.scaleId, 'e1');
+  assert.ok(result.scaleVersion);
   assert.equal(result.suggestions.length, 2);
 });
 
@@ -78,7 +83,26 @@ test('separa designações e vagas preenchidas e respeita função, conflito e h
     assert.equal(payload.candidates[0].history, 1);
     return answer([propose('P1')]);
   };
-  assert.equal((await analyzeScale(options)).suggestions[0].slot, 'Som');
+  const result = await analyzeScale(options);
+  assert.equal(result.suggestions[0].slot, 'Som');
+  assert.equal(result.suggestions[0].vacancyId, 'v1');
+  assert.equal(result.suggestions[0].function, 'Som');
+  assert.equal(result.suggestions[0].memberId, 'cad-m1');
+});
+
+test('não sugere contas sem cadastro de membro vinculado', async () => {
+  const {options} = setup({
+    members: [member('m1', {membroId:undefined}), member('m2')],
+    responses: [response('m1'), response('m2')]
+  });
+  options.generate = async payload => {
+    assert.equal(payload.candidates.length, 1);
+    assert.equal(payload.candidates[0].code, 'P1');
+    return answer([propose('P1')]);
+  };
+  const result = await analyzeScale(options);
+  assert.equal(result.suggestions[0].userId, 'm2');
+  assert.match(result.limitations.join(' '), /sem cadastro de membro vinculado/i);
 });
 
 test('rejeita JSON inválido, pessoa inexistente, indisponível ou duplicada', async () => {

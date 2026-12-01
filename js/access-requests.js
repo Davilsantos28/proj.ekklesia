@@ -1,8 +1,9 @@
 import { auth, db } from './firebase-config.js';
-import { collection, doc, getDocs, query, where, limit, startAfter, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { collection, doc, getDocs, getDocsFromServer, query, where, limit, startAfter, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {publicMember} from './community-model.js';
 
 const normalizedEmail = value => String(value || '').trim().toLowerCase();
+const processedRequestError = () => Object.assign(new Error('Esta solicitação já foi processada. A lista será atualizada.'), {code:'request-processed'});
 
 export async function decideAccessRequest(id, approve, repair = false) {
  if (!auth.currentUser) throw new Error('Entre novamente.');
@@ -21,7 +22,7 @@ export async function decideAccessRequest(id, approve, repair = false) {
       throw new Error('Apenas solicitações já aprovadas de membros ativos podem ser vinculadas.');
     }
   } else if (r.status !== 'pendente' || p.status !== 'pendente') {
-    throw new Error('Esta solicitação já foi processada. Atualize a lista.');
+    throw processedRequestError();
   }
   const profileChanges = {status: approve ? 'ativo' : 'recusado', perfil: approve ? r.perfilSolicitado : 'membro'};
   if (approve && r.perfilSolicitado === 'membro') {
@@ -109,19 +110,19 @@ export async function mountAccessRequests(profile) {
   confirm.onclick=async()=>{
    if(busy)return;busy=true;confirm.disabled=true;document.querySelector('#cancel-request').disabled=true;
    try{await decideAccessRequest(row.id,approved,repair);row.status=approved?'aprovada':'recusada';render();dialog.close();say(repair?'Cadastro vinculado. Consulte a página Membros.':approved?'Acesso aprovado. A pessoa já pode entrar com a conta cadastrada.':'Solicitação recusada.');}
-   catch(error){document.querySelector('#decision-error').textContent=error.code==='permission-denied'?'Sem permissão. Confira se as regras atualizadas foram publicadas.':error.code?'Não foi possível salvar. Confira a conexão e atualize a lista.':error.message;}
+   catch(error){if(error.code==='request-processed'){dialog.close();cursor=null;history=[];busy=false;await load('A lista foi atualizada; esta solicitação não está mais pendente.');return;}document.querySelector('#decision-error').textContent=error.code==='permission-denied'?'Sem permissão. Confira se as regras atualizadas foram publicadas.':error.code?'Não foi possível salvar. Confira a conexão e atualize a lista.':error.message;}
    finally{busy=false;confirm.disabled=false;document.querySelector('#cancel-request').disabled=false;}
   };dialog.showModal();document.querySelector('#cancel-request').focus();
  }
  document.querySelector('#cancel-request').onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
- async function load(){
+ async function load(notice=''){
   if(busy)return;busy=true;next.disabled=back.disabled=true;say('Carregando solicitações…');
   try{
    if(!profile.igrejaId)throw new Error('Sua conta ainda não está vinculada a uma igreja. Não é possível listar pedidos com segurança.');
    const conditions=[where('igrejaId','==',profile.igrejaId),limit(100)];if(cursor)conditions.push(startAfter(cursor));
-   const snapshot=await getDocs(query(collection(db,'solicitacoes'),...conditions));
+   const snapshot=await getDocsFromServer(query(collection(db,'solicitacoes'),...conditions));
    rows=snapshot.docs.map(d=>({...d.data(),id:d.id}));last=snapshot.docs.at(-1)||null;
-   render();say(rows.length+' solicitação(ões) nesta página. O filtro se aplica à página atual.');next.disabled=rows.length<100;back.disabled=!history.length;
+   render();say(notice||rows.length+' solicitação(ões) nesta página. O filtro se aplica à página atual.');next.disabled=rows.length<100;back.disabled=!history.length;
   }catch(error){host.replaceChildren();say(error.code?'Não foi possível carregar os pedidos. Confira a conexão e as regras do Firebase.':error.message);}
   finally{busy=false;}
  }

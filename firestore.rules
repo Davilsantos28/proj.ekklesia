@@ -20,12 +20,13 @@ service cloud.firestore {
     }
     function churchAdministrator() {
       return signedIn() && currentUser().perfil == 'administrador'
-        && currentUser().status == 'ativo' && currentUser().igrejaId is string;
+        && currentUser().status == 'ativo' && 'igrejaId' in currentUser()
+        && currentUser().igrejaId is string;
     }
     function churchUser() {
       return signedIn() && currentUser().status == 'ativo'
         && currentUser().perfil in ['administrador', 'membro', 'lider']
-        && currentUser().igrejaId is string;
+        && 'igrejaId' in currentUser() && currentUser().igrejaId is string;
     }
     function legacyRecord(data) { return !('igrejaId' in data); }
     function canReadRecord(data) {
@@ -45,7 +46,8 @@ service cloud.firestore {
         || (tenancyReady() && churchAdministrator() && data.igrejaId == currentUser().igrejaId);
     }
     function churchLeader() {
-      return signedIn() && currentUser().perfil == 'lider' && currentUser().status == 'ativo' && currentUser().igrejaId is string;
+      return signedIn() && currentUser().perfil == 'lider' && currentUser().status == 'ativo'
+        && 'igrejaId' in currentUser() && currentUser().igrejaId is string;
     }
     function leaderRecord(data) { return churchLeader() && data.igrejaId == currentUser().igrejaId; }
     function validGroupLink(data, field, name, target) {
@@ -56,11 +58,15 @@ service cloud.firestore {
     function validRoleAssignment(uid) {
       let before = resource.data;
       let after = request.resource.data;
-      let person = getAfter(/databases/$(database)/documents/membros/$(after.membroId)).data;
+      let memberPath = /databases/$(database)/documents/membros/$(after.get('membroId', ''));
+      let person = ('membroId' in after && after.membroId is string && existsAfter(memberPath))
+        ? getAfter(memberPath).data : {};
       return churchAdministrator() && before.igrejaId == currentUser().igrejaId && before.status == 'ativo'
         && before.perfil in ['membro','lider'] && after.perfil in ['membro','lider']
+        && 'membroId' in after && after.membroId is string
         && after.diff(before).affectedKeys().hasOnly(['perfil','membroId'])
         && (!('membroId' in before) || before.membroId == after.membroId)
+        && existsAfter(memberPath)
         && person.igrejaId == before.igrejaId && person.usuarioId == uid && person.funcao == after.perfil;
     }
     function validNewProfile(data) {
@@ -128,11 +134,13 @@ service cloud.firestore {
     }
     function validAccessDecision(uid) {
       let path = /databases/$(database)/documents/solicitacoes/$(uid);
-      let before = get(path).data;
-      let after = getAfter(path).data;
-      let userBefore = get(userPath(uid)).data;
-      let userAfter = getAfter(userPath(uid)).data;
-      return churchAdministrator() && uid != request.auth.uid
+      let before = exists(path) ? get(path).data : {};
+      let after = existsAfter(path) ? getAfter(path).data : {};
+      let targetPath = userPath(uid);
+      let userBefore = exists(targetPath) ? get(targetPath).data : {};
+      let userAfter = existsAfter(targetPath) ? getAfter(targetPath).data : {};
+      return churchAdministrator() && uid != request.auth.uid && exists(path) && existsAfter(path)
+        && exists(targetPath) && existsAfter(targetPath)
         && before.usuarioId == uid && before.status == 'pendente' && userBefore.status == 'pendente'
         && before.igrejaId == currentUser().igrejaId && userBefore.igrejaId == before.igrejaId
         && before.perfilSolicitado in ['administrador','membro'] && userBefore.perfilSolicitado == before.perfilSolicitado

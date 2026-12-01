@@ -12,8 +12,7 @@ const firebaseConfig = {
 };
 
 // Chave pública do reCAPTCHA Enterprise para proteger chamadas de IA via App Check.
-// Obtenha a chave no Firebase Console e preencha antes de habilitar a IA.
-const appCheckSiteKey = "";
+const appCheckSiteKey = "6LfI6jouAAAAAFJZDLiiozxgswcIWzb213PkelYt";
 
 const app = initializeApp(firebaseConfig);
 

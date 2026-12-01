@@ -61,6 +61,11 @@ window.Ekklesia = {
         ]
       ],
       [
+        "funcoesTexto",
+        "Funções que pode exercer (uma por linha)",
+        "textarea"
+      ],
+      [
         "banda",
         "Banda",
         "banda"
@@ -295,6 +300,11 @@ window.Ekklesia = {
         "servicos",
         "Serviços previstos",
         "number"
+      ],
+      [
+        "funcoesVagas",
+        "Funções necessárias (uma por linha; use uma por serviço)",
+        "textarea"
       ],
       [
         "status",
