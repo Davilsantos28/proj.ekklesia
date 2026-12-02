@@ -68,3 +68,9 @@ progress { width: 100%; height: 8px; accent-color: var(--green); margin: 10px 0;
   .section-title { align-items: flex-start; flex-direction: column; }
   .section-title a { font-size: 14px; } .page-top .eyebrow { font-size: 9px; }
 }
+
+#cancel-availability-dialog { box-shadow:0 24px 80px #164c2730; }
+#cancel-availability-description { line-height:1.65; margin-bottom:12px; }
+#cancel-availability-dialog .dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; margin-top:24px; padding-top:18px; border-top:1px solid var(--line); }
+#cancel-availability-error { color:#9b3028; margin-top:12px; line-height:1.5; }
+@media(max-width:520px) { #cancel-availability-dialog .dialog-actions > button { flex:1 1 100%; } }

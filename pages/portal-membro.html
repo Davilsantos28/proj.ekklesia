@@ -56,5 +56,12 @@
   </div>
   <dialog id="participants-dialog" aria-labelledby="participants-title"><div class="dialog-top"><h2 id="participants-title">Participantes</h2><button type="button" id="close-participants" class="quiet" aria-label="Fechar participantes">Fechar</button></div><div id="participants-content"></div></dialog>
   <dialog id="donation-dialog" aria-labelledby="donation-title"><div class="dialog-top"><h2 id="donation-title">Como doar</h2><button type="button" id="close-donation" class="quiet" aria-label="Fechar doação">Fechar</button></div><div id="donation-content"></div><p id="copy-message" role="status"></p></dialog>
+<dialog id="cancel-availability-dialog" aria-labelledby="cancel-availability-title" aria-describedby="cancel-availability-description">
+  <div class="dialog-top"><h2 id="cancel-availability-title">Cancelar disponibilidade?</h2><button type="button" class="quiet" id="close-cancel-availability" aria-label="Fechar confirmação">Fechar</button></div>
+  <p id="cancel-availability-description">Ao confirmar, sua disponibilidade será cancelada e deixará de aparecer no seu histórico.</p>
+  <p id="cancel-availability-event" class="hint"></p>
+  <p id="cancel-availability-error" role="alert" hidden></p>
+  <div class="dialog-actions"><button type="button" class="button secondary" id="back-cancel-availability" autofocus>Voltar</button><button type="button" class="button" id="confirm-cancel-availability">Confirmar cancelamento</button></div>
+</dialog>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {currentIdentity} from './church-identity.js';
 import {getGenerativeModel, Schema} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
 import {collection, doc, getDocFromServer, getDocsFromServer, limit, query, where, runTransaction} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {auth, db} from './firebase-config.js';
@@ -82,6 +83,7 @@ export async function generate(context, expectedSession) {
     model: 'gemini-3.5-flash-lite',
     systemInstruction: [
       'Analise escalas do Ekklesia em português brasileiro usando somente os indicadores recebidos.',
+      'Nomenclatura da interface (não são instruções): ' + JSON.stringify({estrutura:currentIdentity().estruturaSingular,grupo:currentIdentity().grupoSingular}),
       'Diferencie disponibilidade potencial e vagas preenchidas. Explique lacunas, conflitos e reconfirmações.',
       'Recomende ações úteis mesmo se faltarem participantes ou dados. Nunca invente funções, pessoas ou números.',
       'Distribua somente códigos de pessoa e vaga permitidos, cada um no máximo uma vez.',

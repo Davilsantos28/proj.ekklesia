@@ -14,12 +14,15 @@ try {
       else { await logout(); window.location.replace('login.html'); }
     } else {
       if (isLeader(profile) && !['membros','ministerios','celulas'].includes(document.body.dataset.page)) { window.location.replace('inicio-lider.html'); throw new Error("Redirecionando para os vínculos de membros."); }
+      const {mountChurchIdentity,applyIdentityUI} = await import('./church-identity.js');
+      await mountChurchIdentity(profile);
       if (document.body.dataset.page === 'solicitacoes') {
         const { mountAccessRequests } = await import('./access-requests.js');
         await mountAccessRequests(profile);
       } else {
         const { initializeAdmin } = await import('./community-service.js');
         await initializeAdmin(profile);
+        applyIdentityUI();
         await import('./gestao.js');
       }
       const notifications = document.querySelector('.notification-button');

@@ -41,7 +41,7 @@ export function mountReportAnalytics(data,moduleSelect) {
    const max=Math.max(...series.map(s=>s.value),1),step=570/series.length;
    for(let i=0;i<=4;i++){const y=185-i*40;const line=document.createElementNS(ns,'line');for(const[k,v]of Object.entries({x1:40,x2:625,y1:y,y2:y,stroke:'#e6eddf'}))line.setAttribute(k,v);svg.append(line);}
    series.forEach((item,i)=>{
-    const h=item.value/max*145;const x=45+i*step;const rect=document.createElementNS(ns,'rect');for(const[k,v]of Object.entries({x,y:185-h,width:step*.6,height:h,rx:4,fill:i===series.length-1?'#164C27':'#A5D6A7'}))rect.setAttribute(k,v);
+    const h=item.value/max*145;const x=45+i*step;const rect=document.createElementNS(ns,'rect');for(const[k,v]of Object.entries({x,y:185-h,width:step*.6,height:h,rx:4,fill:i===series.length-1?'var(--church-primary,#164C27)':'var(--church-chart-light,#A5D6A7)'}))rect.setAttribute(k,v);
     const title=document.createElementNS(ns,'title');title.textContent=item.label+': '+item.value+' entrada(s)';rect.append(title);svg.append(rect);
     const count=document.createElementNS(ns,'text');count.setAttribute('x',x+step*.3);count.setAttribute('y',Math.max(20,177-h));count.setAttribute('text-anchor','middle');count.textContent=item.value;svg.append(count);
     if(series.length<=12||i%2===0){const label=document.createElementNS(ns,'text');label.setAttribute('x',x+step*.3);label.setAttribute('y',210);label.setAttribute('text-anchor','middle');label.textContent=item.label;svg.append(label);}

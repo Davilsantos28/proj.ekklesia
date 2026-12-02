@@ -120,9 +120,14 @@ test('membro e administrador compartilham cadastros e respostas, com telas disti
     await page.locator('#save-availability').click();
     await page.waitForFunction(() => document.querySelector('#my-availability').textContent.includes('Chego às 18h.'));
     assert.equal(Object.values(state.disponibilidades).filter(row => row.usuarioId === 'member1').length, 1);
-    page.once('dialog', dialog => dialog.accept());
     await page.locator('[data-cancel]').click();
-    await page.waitForFunction(() => document.querySelector('#my-availability').textContent.includes('Cancelada'));
+    await page.locator('#cancel-availability-dialog').waitFor({state:'visible'});
+    await page.locator('#back-cancel-availability').click();
+    assert.equal(state.disponibilidades.member1_e1.disponivel, true);
+    await page.locator('[data-cancel]').click();
+    await page.locator('#confirm-cancel-availability').click();
+    await page.waitForFunction(() => document.querySelectorAll('#my-availability .history-item').length === 0);
+    assert.equal((await page.locator('#my-availability').innerText()).includes('Cancelada'), false);
     assert.equal(state.disponibilidades.member1_e1.disponivel, false);
     await page.locator('[data-section="campanhas"]').click();
     assert.equal(await page.locator('[data-donate]').count(), 1);

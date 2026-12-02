@@ -52,3 +52,10 @@ O projeto traz `firestore.rules` com o vínculo obrigatório na aprovação e a 
 - **QR Code:** em Campanhas → Criar/Editar, enviar imagem PNG, JPG ou WebP de até 240 KB e conferir a prévia. A imagem é salva no próprio documento da campanha; não exige Storage. Remover ou trocar a imagem exige salvar a campanha. O sistema exibe a imagem fornecida, sem gerar nem confirmar pagamentos automaticamente.
 - O carregamento usa logo e anéis animados compartilhados em `page-loading.js`/`global.css`, com respeito à preferência por movimento reduzido e liberação em caso de erro de acesso.
 - Testes de navegador usam dados simulados; a aceitação das regras deve ser testada no emulador ou após publicação controlada. O teste `firestore-rules.test.cjs` inclui líder nos três tipos e bloqueio entre igrejas, e só roda com `FIRESTORE_EMULATOR_HOST` local.
+
+
+## Depuração automática local
+
+O serviço de IA ativa FIREBASE_APPCHECK_DEBUG_TOKEN=true antes de initializeAppCheck somente nos hosts exatos localhost, 127.0.0.1 e [::1]. O token é gerado/gerenciado pelo SDK no navegador, não incluído no repositório. Cadastre o token local em App Check → Apps → aplicativo Web → Gerenciar tokens de depuração. Outro navegador ou endereço local pode gerar outro token e exigir novo cadastro.
+
+Em qualquer outro hostname, a opção de depuração é removida antes da inicialização e o provedor continua sendo reCAPTCHA Enterprise. Antes de publicar, confira a chave do aplicativo Web no App Check e o domínio publicado nos domínios permitidos da chave reCAPTCHA Enterprise. Publicar o código não autoriza automaticamente um domínio nem registra tokens locais. Mantenha a proteção aplicada.

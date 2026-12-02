@@ -142,5 +142,14 @@ test('regras: leitura por perfil, privacidade e disponibilidades próprias', { s
     await assertFails(updateDoc(doc(leaderDb,'membros','linked-person'),{celula:'Grupo estrangeiro',celulaId:'foreign-group'}));
     await assertSucceeds(updateDoc(doc(leaderDb,'membros','linked-person'),{celula:'Grupo local',celulaId:'local-group'}));
     await assertSucceeds(updateDoc(doc(leaderDb,'membros','linked-person'),{celula:'',celulaId:null}));
+    const identity={principal:'#164C27',secundaria:'#2E7D32',logo:'',estruturaSingular:'Departamento',estruturaPlural:'Departamentos',grupoSingular:'Grupo',grupoPlural:'Grupos'};
+    await assertSucceeds(setDoc(doc(churchAdminA,'configuracoesIgrejas','church-a'),identity));
+    await assertSucceeds(getDoc(doc(leaderDb,'configuracoesIgrejas','church-a')));
+    await assertFails(getDoc(doc(churchAdminB,'configuracoesIgrejas','church-a')));
+    await assertFails(setDoc(doc(churchAdminB,'configuracoesIgrejas','church-a'),identity));
+    await assertFails(setDoc(doc(leaderDb,'configuracoesIgrejas','church-a'),identity));
+    await assertFails(getDocs(collection(churchAdminA,'configuracoesIgrejas')));
+    await assertFails(setDoc(doc(churchAdminA,'configuracoesIgrejas','church-a'),{...identity,logo:'data:image/svg+xml;base64,PHN2Zz4='}));
+    await assertFails(setDoc(doc(churchAdminA,'configuracoesIgrejas','church-a'),{...identity,perfil:'administrador'}));
   } finally { await environment.cleanup(); }
 });

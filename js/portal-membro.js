@@ -43,7 +43,7 @@ function renderGroups(module, field, searchId, target) {
     '<p>' + participants(field, row).length + ' participante(s) publicado(s)</p><button class="quiet" type="button" data-group="' + module + '" data-id="' + escape(row.id) + '">Ver participantes</button></article>').join('') : empty('Nenhum grupo encontrado. Os grupos publicados pela administração aparecerão aqui.');
 }
 function renderHistory() {
-  const history = [...data.disponibilidades].sort((a, b) => (b.data + b.horario).localeCompare(a.data + a.horario));
+  const history = data.disponibilidades.filter(row => row.disponivel === true).sort((a, b) => (b.data + b.horario).localeCompare(a.data + a.horario));
   $('#my-availability').innerHTML = history.length ? history.map(row => {
     const scale = data.escalas.find(item => item.id === row.escalaId);
     const state = availabilityState(row, scale);
@@ -52,7 +52,7 @@ function renderHistory() {
       '<p>' + escape(row.observacao || 'Sem observação.') + '</p><div class="actions">' +
       (scale && isOpenWorship(scale) ? '<button type="button" class="quiet" data-select-worship="' + escape(scale.id) + '">' + (row.disponivel ? 'Atualizar resposta' : 'Confirmar novamente') + '</button>' : '') +
       (row.disponivel ? '<button type="button" class="quiet" data-cancel="' + escape(row.id) + '">Cancelar disponibilidade</button>' : '') + '</div></article>';
-  }).join('') : empty('Você ainda não informou disponibilidade. Escolha um evento ao lado para começar.');
+  }).join('') : empty('Nenhuma disponibilidade ativa no histórico. Escolha um evento ao lado para informar sua disponibilidade.');
 }
 function renderCampaigns() {
   $('#campaign-list').innerHTML = data.campanhas.length ? data.campanhas.map(row => {
@@ -130,11 +130,14 @@ document.addEventListener('click', async event => {
     $('#participants-dialog').showModal();
   }
   const cancel = event.target.closest('[data-cancel]');
-  if (cancel && !busy && confirm('Deseja cancelar sua disponibilidade para este evento?')) {
-    busy = true; cancel.disabled = true;
-    try { await cancelAvailability(cancel.dataset.cancel); data.disponibilidades.find(row => row.id === cancel.dataset.cancel).disponivel = false; render(); message('Disponibilidade cancelada.', '#availability-message', true); }
-    catch (error) { message(errorText(error), '#availability-message'); }
-    finally { busy = false; cancel.disabled = false; }
+  if (cancel && !busy && data) {
+    const record = data.disponibilidades.find(row => row.id === cancel.dataset.cancel && row.disponivel === true);
+    if (record) {
+      pendingCancellation = record.id;
+      $('#cancel-availability-event').textContent = record.cultoNome + ' · ' + date(record.data) + ' · ' + record.horario;
+      $('#cancel-availability-error').hidden = true;
+      $('#cancel-availability-dialog').showModal();
+    }
   }
   const donate = event.target.closest('[data-donate]');
   if (donate && data) {
@@ -157,6 +160,38 @@ document.addEventListener('click', async event => {
     $('#donation-dialog').showModal();
   }
 });
+let pendingCancellation = null;
+let cancellingAvailability = false;
+const cancellationDialog = $('#cancel-availability-dialog');
+const closeCancellation = () => { if (!cancellingAvailability) cancellationDialog.close(); };
+$('#close-cancel-availability').onclick = closeCancellation;
+$('#back-cancel-availability').onclick = closeCancellation;
+cancellationDialog.addEventListener('cancel', event => { if (cancellingAvailability) event.preventDefault(); });
+cancellationDialog.addEventListener('close', () => { pendingCancellation = null; });
+$('#confirm-cancel-availability').onclick = async () => {
+  if (busy || cancellingAvailability || !pendingCancellation) return;
+  const id = pendingCancellation;
+  const record = data?.disponibilidades.find(row => row.id === id && row.disponivel === true);
+  if (!record) { cancellationDialog.close(); return; }
+  busy = cancellingAvailability = true;
+  const controls = [...cancellationDialog.querySelectorAll('button')];
+  controls.forEach(button => button.disabled = true);
+  cancellationDialog.setAttribute('aria-busy', 'true');
+  $('#cancel-availability-error').hidden = true;
+  try {
+    await cancelAvailability(id);
+    record.disponivel = false;
+    render(); cancellationDialog.close();
+    message('Disponibilidade cancelada.', '#availability-message', true);
+  } catch (error) {
+    const errorElement = $('#cancel-availability-error');
+    errorElement.textContent = errorText(error); errorElement.hidden = false;
+  } finally {
+    busy = cancellingAvailability = false;
+    controls.forEach(button => button.disabled = false);
+    cancellationDialog.removeAttribute('aria-busy');
+  }
+};
 $('#logout').onclick = async () => {
   $('#logout').disabled = true;
   try { await logout(); location.replace('login.html'); }
@@ -175,6 +210,8 @@ try {
     else if (document.body.dataset.page === 'participacao-lider' && profile?.perfil !== 'lider') location.replace('portal-membro.html');
     else if (isAdministrator(profile)) location.replace('inicio.html');
     else {
+      const {mountChurchIdentity} = await import('./church-identity.js');
+      await mountChurchIdentity(profile);
       if (profile.perfil === 'lider') {
         const {mountLeaderLayout} = await import('./leader-layout.js'); mountLeaderLayout(true);
         const {mountUserProfile} = await import('./user-profile.js'); mountUserProfile(profile);

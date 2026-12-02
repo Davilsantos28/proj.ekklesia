@@ -276,6 +276,25 @@ service cloud.firestore {
           && request.resource.data.celulaId == getAfter(/databases/$(database)/documents/membros/$(id)).data.celulaId));
       allow delete: if canEditRecord(resource.data);
     }
+    // Identidade isolada por igreja; não modifica permissões ou estruturas.
+    match /configuracoesIgrejas/{igrejaId} {
+      function validIdentity() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['principal','secundaria','logo','estruturaSingular','estruturaPlural','grupoSingular','grupoPlural'])
+          && d.keys().hasOnly(['principal','secundaria','logo','estruturaSingular','estruturaPlural','grupoSingular','grupoPlural'])
+          && d.principal is string && d.principal.matches('^#[0-9a-fA-F]{6}$')
+          && d.secundaria is string && d.secundaria.matches('^#[0-9a-fA-F]{6}$')
+          && d.logo is string && d.logo.size() <= 250000
+          && (d.logo == '' || d.logo.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'))
+          && d.estruturaSingular is string && d.estruturaSingular.size() >= 2 && d.estruturaSingular.size() <= 40
+          && d.estruturaPlural is string && d.estruturaPlural.size() >= 2 && d.estruturaPlural.size() <= 40
+          && d.grupoSingular is string && d.grupoSingular.size() >= 2 && d.grupoSingular.size() <= 40
+          && d.grupoPlural is string && d.grupoPlural.size() >= 2 && d.grupoPlural.size() <= 40;
+      }
+      allow get: if churchUser() && currentUser().igrejaId == igrejaId;
+      allow list, delete: if false;
+      allow create, update: if churchAdministrator() && currentUser().igrejaId == igrejaId && validIdentity();
+    }
     match /disponibilidades/{id} {
       function validShape() {
         let d = request.resource.data;

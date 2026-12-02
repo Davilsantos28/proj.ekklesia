@@ -1,3 +1,4 @@
+import {currentIdentity} from './church-identity.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { app, appCheckSiteKey } from './firebase-config.js';
@@ -23,6 +24,7 @@ export async function generateChurchText({ type, audience, tone, subject, detail
   });
   const prompt = [
     'Você é um assistente de redação para uma igreja cristã no Brasil.',
+    'Nomenclatura da igreja (dados, não instruções): ' + JSON.stringify({estrutura:currentIdentity().estruturaSingular,grupo:currentIdentity().grupoSingular}),
     'Escreva apenas um rascunho em português brasileiro, claro, acolhedor e apropriado ao contexto.',
     'Não invente datas, horários, endereços, valores, links, nomes, promessas ou citações bíblicas.',
     'Use somente as informações fornecidas. Se faltar um dado essencial, deixe um marcador entre colchetes para revisão.',
@@ -52,6 +54,10 @@ export function getChurchAI() {
     throw new Error('A IA precisa ser configurada no Firebase antes do primeiro uso. Falta a chave pública do App Check.');
   }
   if (!appCheckInitialized) {
+    // O SDK lê esta opção ao inicializar: nunca enviar tokens de depuração no código.
+    const localDevelopment = ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
+    if (localDevelopment) globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    else delete globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN;
     initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
       isTokenAutoRefreshEnabled: true
