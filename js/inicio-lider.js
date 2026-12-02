@@ -11,10 +11,10 @@ async function refresh(){
  try{
   const rows=await readLeaderWorships();const host=$('#leader-worships');host.replaceChildren();
   $('#leader-worship-count').textContent=String(rows.length);
-  if(!rows.length)host.append(text('p','Nenhum culto futuro cadastrado. Novos cultos aparecerão quando a administração publicar.','context-note'));
-  for(const row of rows){const card=document.createElement('article');card.className='leader-worship-item';card.append(text('span',row.data.split('-').reverse().join('/')+' · '+row.horario,'badge'),text('h3',row.nome),text('p',row.local||'Local não informado'),text('p',row.ministerio||'Ministério não informado'),text('span',row.status,'badge'));if(row.equipe)card.append(text('p',row.equipe));host.append(card);}
+  if(!rows.length)host.append(text('p','Nenhum evento futuro cadastrado. Novos eventos aparecerão quando a administração publicar.','context-note'));
+  for(const row of rows){const card=document.createElement('article');card.className='leader-worship-item';card.append(text('span',row.data.split('-').reverse().join('/')+' · '+row.horario,'badge'),text('h3',row.nome),text('p',row.local||'Local não informado'),text('p',row.ministerio||'Ministério não informado'),text('span',row.status,'badge'));if(row.equipe)card.append(text('p',row.equipe));const action=document.createElement('a');action.className='button secondary';action.textContent='Informar disponibilidade';action.href='participacao-lider.html?escala='+encodeURIComponent(row.id)+'#disponibilidades';card.append(action);host.append(card);}
   $('#leader-message').hidden=true;
- }catch(error){$('#leader-worships').replaceChildren();$('#leader-worship-count').textContent='';$('#leader-message').hidden=false;$('#leader-message').textContent=error.code==='permission-denied'?'Não foi possível consultar os cultos. Confira suas permissões com a administração.':error.code?'Falha de conexão. Clique em Atualizar cultos para tentar novamente.':error.message;}
+ }catch(error){$('#leader-worships').replaceChildren();$('#leader-worship-count').textContent='';$('#leader-message').hidden=false;$('#leader-message').textContent=error.code==='permission-denied'?'Não foi possível consultar os eventos. Confira suas permissões com a administração.':error.code?'Falha de conexão. Clique em Atualizar agenda para tentar novamente.':error.message;}
  finally{busy=false;$('#leader-refresh').disabled=false;}
 }
 $('#leader-refresh').onclick=refresh;

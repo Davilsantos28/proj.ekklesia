@@ -41,3 +41,14 @@ O projeto traz `firestore.rules` com o vínculo obrigatório na aprovação e a 
 - Integrações ajustadas em `js/`: `access-requests.js`, `admin-bootstrap.js`, `admin-icons.js`, `ai-text-service.js`, `community-model.js`, `community-service.js`, `disponibilidades.js`, `gestao.js` e `portal-membro.js`.
 - Interface e regras: `pages/escalas.html`, `pages/celulas.html`, `css/admin-theme.css` e `firestore.rules`.
 - Testes novos: `tests/agente-escalas.test.mjs` e `tests/cell-participants.test.mjs`. Testes ajustados em `tests/`: `access-requests.test.cjs`, `admin-initialization.test.cjs`, `admin-visual.test.cjs`, `cadastro-ui.test.cjs`, `firestore-rules.test.cjs`, `leader-home.test.cjs` e `portal-ui.test.cjs`.
+
+
+## Participação de membros e líderes
+
+- Líder mantém a página inicial e a gestão de vínculos, e acessa **Minha disponibilidade** e **Contribuir em campanhas** pelo menu lateral. Essas páginas usam o mesmo serviço do membro e não concedem escrita administrativa.
+- Culto, Evento e Ensaio futuros, com status Agendada, Ativa ou Pendente, aceitam disponibilidade. Eventos concluídos, cancelados ou passados continuam fechados.
+- A análise por IA também aceita os três tipos de escala, mantendo os filtros de igreja, sessão e validação das sugestões.
+- **Firebase:** publicar o conteúdo completo de `firestore.rules` na aba Regras do Cloud Firestore. A condição de tipo em `disponibilidades/ownResponse` passou a aceitar os três tipos. Não há migração nem exclusão de dados. Não é necessário criar coleções ou alterar App Check.
+- **QR Code:** em Campanhas → Criar/Editar, enviar imagem PNG, JPG ou WebP de até 240 KB e conferir a prévia. A imagem é salva no próprio documento da campanha; não exige Storage. Remover ou trocar a imagem exige salvar a campanha. O sistema exibe a imagem fornecida, sem gerar nem confirmar pagamentos automaticamente.
+- O carregamento usa logo e anéis animados compartilhados em `page-loading.js`/`global.css`, com respeito à preferência por movimento reduzido e liberação em caso de erro de acesso.
+- Testes de navegador usam dados simulados; a aceitação das regras deve ser testada no emulador ou após publicação controlada. O teste `firestore-rules.test.cjs` inclui líder nos três tipos e bloqueio entre igrejas, e só roda com `FIRESTORE_EMULATOR_HOST` local.

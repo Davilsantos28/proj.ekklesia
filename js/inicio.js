@@ -23,8 +23,7 @@ import { mountDashboardTools } from './dashboard-tools.js';
   }
   function loadUpcomingSchedules() {
     const future = data ? schedule.upcoming(data.escalas) : [];
-    const worships = future.filter(schedule.isWorship);
-    const rows = (worships.length ? worships : future).slice(0,3);
+    const rows = future.slice(0,3);
     $('#upcoming-schedules').innerHTML = rows.length ? rows.map(row => {
       const date = schedule.scheduleDate(row);
       const status = row.status === 'Pendente' ? 'pending' : 'confirmed';

@@ -296,7 +296,7 @@ service cloud.firestore {
         return d.usuarioId == request.auth.uid
           && id == request.auth.uid + '_' + d.escalaId
           && d.nome == p.nome
-          && e.tipo == 'Culto' && e.status in ['Agendada', 'Ativa', 'Pendente']
+          && e.tipo in ['Culto', 'Evento', 'Ensaio'] && e.status in ['Agendada', 'Ativa', 'Pendente']
           && e.inicioEm is timestamp && e.inicioEm > request.time
           && d.data == e.data && d.horario == e.horario
           && d.cultoNome == e.nome && d.local == e.local && d.disponivel == true

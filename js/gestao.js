@@ -1,4 +1,5 @@
-import {cellParticipants} from './community-model.js';
+import {mountCampaignQr} from './campaign-qr.js';
+import {cellParticipants, safeQrSource} from './community-model.js';
 import {mountCellDetail} from './cell-detail.js';
 import {scaleIndicators} from './scale-indicators.js';
 import { mountReportAnalytics } from './report-analytics.js';
@@ -1152,14 +1153,9 @@ import { adminData, saveRecord, removeRecord, optionalField, publishExistingMemb
           title +
           '</dt>' +
           '<dd>' +
-          escape(
-            type === 'date'
-              ? date(row[field])
-              : row[field] ||
-                (row[field] === 0
-                  ? '0'
-                  : 'Não informado')
-          ) +
+          (type === 'qr' && safeQrSource(row[field])
+            ? '<img class="donation-qr" src="' + escape(safeQrSource(row[field])) + '" alt="QR Code da campanha">'
+            : escape(type === 'date' ? date(row[field]) : type === 'qr' ? 'Não informado' : row[field] || (row[field] === 0 ? '0' : 'Não informado'))) +
           '</dd>' +
           '</div>'
       )
@@ -1225,7 +1221,9 @@ import { adminData, saveRecord, removeRecord, optionalField, publishExistingMemb
               (optionalField(field, type) ? '' : 'required');
 
             const input =
-              type === 'select'
+              type === 'qr'
+                ? '<input type="hidden" id="record-qrCode" name="qrCode" value="' + escape(value) + '"><input type="file" id="campaign-qr-file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG ou WebP até 240 KB. Use o QR Code fornecido pelo banco da congregação.</small><img id="campaign-qr-preview" class="donation-qr" alt="Prévia do QR Code" hidden><button type="button" class="button secondary" id="remove-campaign-qr">Remover QR Code</button><p id="campaign-qr-message" role="status"></p>'
+                : type === 'select'
                 ? '<select ' + attributes + '>' +
                     options.map(option =>
                       '<option value="' + escape(option) + '" ' +
@@ -1291,6 +1289,7 @@ import { adminData, saveRecord, removeRecord, optionalField, publishExistingMemb
       '</form>';
 
     $('#cancel-form').onclick = () => dialog.close();
+    if (key === 'campanhas') mountCampaignQr($('#record-form'));
 
     const ministerioSelect = $('#record-ministerio');
     const bandaField = $('[data-field="banda"]');

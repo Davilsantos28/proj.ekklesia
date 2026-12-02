@@ -20,7 +20,7 @@ test('oito telas administrativas, ícones, modal e menu no celular',{timeout:180
  const scale={id:'e1',nome:'Culto cadastrado',igrejaId:'a',data:'2099-12-01',horario:'18:30',status:'Agendada',servicos:2};
  export const listScales=async()=>[scale];
  export const getSession=async()=>({uid:'teste',igrejaId:'a',role:'admin'});
- export const read=async()=>({scale,members:[{id:'u1',igrejaId:'a',nome:'Ana Oliveira'}],
+ export const read=async()=>({scale,members:[{id:'u1',membroId:'m1',igrejaId:'a',nome:'Ana Oliveira'}],
    responses:[{igrejaId:'a',usuarioId:'u1',escalaId:'e1',data:scale.data,horario:scale.horario,disponivel:true}],otherScales:[]});
  export const generate=async()=>JSON.stringify({analise:'A disponibilidade cobre metade da demanda.',recomendacoes:[],
    distribuicao:[{pessoa:'P1',vaga:'V1',justificativa:'Disponibilidade registrada.'}]});
@@ -28,7 +28,7 @@ test('oito telas administrativas, ícones, modal e menu no celular',{timeout:180
  const base='http://127.0.0.1:'+server.address().port;
  for(const name of (process.env.ADMIN_VISUAL_PAGES ? process.env.ADMIN_VISUAL_PAGES.split(',') : ['inicio','membros','ministerios','celulas','escalas','campanhas','relatorios','configuracoes'])){
   await page.setViewportSize({width:1440,height:1000});await page.goto(base+'/pages/'+name+'.html',{waitUntil:'domcontentloaded',timeout:60000});await page.locator('.layout').waitFor({state:'visible'});
-  assert.equal(await page.locator('.sidebar-menu a svg').count(),process.env.ADMIN_VISUAL_ROLE==='lider'?4:9);assert.equal(await page.locator('.notification-button svg').count(),1);
+  assert.equal(await page.locator('.sidebar-menu a svg').count(),process.env.ADMIN_VISUAL_ROLE==='lider'?6:9);assert.equal(await page.locator('.notification-button svg').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+' desktop overflow');
   if(name==='celulas'){
    await page.locator('#search').fill('Esperança');

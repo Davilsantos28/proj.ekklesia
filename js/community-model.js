@@ -27,13 +27,20 @@ export function eventStart(row) {
   return new Date(row.data + 'T' + row.horario + ':00-03:00');
 }
 export function isOpenWorship(row, now = new Date()) {
-  return row?.tipo === 'Culto' && ['Agendada', 'Ativa', 'Pendente'].includes(row.status) && eventStart(row) > now;
+  return ['Culto', 'Evento', 'Ensaio'].includes(row?.tipo) && ['Agendada', 'Ativa', 'Pendente'].includes(row.status) && eventStart(row) > now;
 }
 export function availabilityState(record, scale, now = new Date()) {
   if (!record.disponivel) return 'Cancelada';
-  if (!scale) return 'Culto removido';
+  if (!scale) return 'Evento removido';
   if (['Concluída', 'Cancelada'].includes(scale.status)) return 'Encerrada';
-  if (scale.tipo !== 'Culto') return 'Evento alterado';
+  if (!['Culto', 'Evento', 'Ensaio'].includes(scale.tipo)) return 'Evento alterado';
   if (record.data !== scale.data || record.horario !== scale.horario) return 'Reconfirmar';
   return eventStart(scale) > now ? 'Confirmada' : 'Data passada';
+}
+
+// Somente imagens raster pequenas ou URLs HTTPS; SVG e protocolos executáveis são recusados.
+export function safeQrSource(value) {
+  if (typeof value !== 'string' || !value || value.length > 330000) return null;
+  if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(value)) return value;
+  return safePaymentUrl(value);
 }

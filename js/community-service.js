@@ -1,7 +1,7 @@
 import './dados.js';
 import { db, auth } from './firebase-config.js';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, writeBatch, runTransaction, serverTimestamp, Timestamp, setDoc } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { publicMember, eventStart, isOpenWorship, safePaymentUrl, normalize } from './community-model.js';
+import { publicMember, eventStart, isOpenWorship, safePaymentUrl, safeQrSource, normalize } from './community-model.js';
 
 const modules = ['membros', 'bandas', 'ministerios', 'celulas', 'escalas', 'campanhas'];
 let cache = {};
@@ -68,6 +68,7 @@ export async function initializeAdmin(profile) {
   ];
   window.Ekklesia.schemas.campanhas.fields.push(
     ['paymentUrl', 'Link de pagamento HTTPS (opcional)', 'url'],
+    ['qrCode', 'QR Code da campanha (opcional)', 'qr'],
     ['pixChave', 'Chave Pix (opcional)'], ['pixBeneficiario', 'Beneficiário do Pix (obrigatório se houver chave)'],
     ['orientacoesDoacao', 'Como entregar doações / orientações (opcional)', 'textarea']
   );
@@ -110,7 +111,7 @@ export function updateCachedMember(row) {
  publish();
 }
 export function optionalField(field, type) {
-  return type === 'textarea' || ['banda', 'paymentUrl', 'pixChave', 'pixBeneficiario'].includes(field);
+  return type === 'textarea' || ['banda', 'paymentUrl', 'pixChave', 'pixBeneficiario', 'qrCode'].includes(field);
 }
 export async function saveRecord(module, record, editing = false) {
   if (leaderMode) throw new Error('Use a edição de vínculos. O líder não gerencia cadastros.');
@@ -148,6 +149,8 @@ export async function saveRecord(module, record, editing = false) {
     value.inicioEm = Timestamp.fromDate(start);
   }
   if (module === 'campanhas') {
+    if (value.qrCode && !safeQrSource(value.qrCode)) throw new Error('Escolha uma imagem válida para o QR Code (até 240 KB) ou um endereço HTTPS.');
+    if (value.qrCode !== (cache.campanhas?.find(item => item.id === record.id)?.qrCode || '')) value.qrCodeDemonstrativo = false;
     if (value.paymentUrl && !safePaymentUrl(value.paymentUrl)) throw new Error('O link de pagamento deve começar com https:// e não pode conter credenciais.');
     if (value.pixChave && !value.pixBeneficiario) throw new Error('Informe o beneficiário da chave Pix.');
   }
@@ -212,7 +215,7 @@ export async function publishExistingMembers() {
 }
 export async function readMemberData(uid) {
   const profileSnapshot = await getDoc(doc(db, 'usuarios', uid));
-  if (!profileSnapshot.exists() || profileSnapshot.data().status !== 'ativo' || profileSnapshot.data().perfil !== 'membro') {
+  if (!profileSnapshot.exists() || profileSnapshot.data().status !== 'ativo' || !['membro', 'lider'].includes(profileSnapshot.data().perfil)) {
     throw new Error('Seu perfil não está ativo para acessar o portal. Entre novamente.');
   }
   activeChurchId = profileSnapshot.data().igrejaId || null;
@@ -235,11 +238,11 @@ export async function saveOwnAvailability(scaleId, observation, expected) {
   return runTransaction(db, async transaction => {
     const scaleSnapshot = await transaction.get(doc(db, 'escalas', scaleId));
     const profileSnapshot = await transaction.get(doc(db, 'usuarios', uid));
-    if (!scaleSnapshot.exists()) throw new Error('Este culto foi removido. Atualize a página.');
-    if (!profileSnapshot.exists() || profileSnapshot.data().status !== 'ativo' || profileSnapshot.data().perfil !== 'membro') throw new Error('Seu perfil não está ativo para informar disponibilidade.');
+    if (!scaleSnapshot.exists()) throw new Error('Este evento foi removido. Atualize a página.');
+    if (!profileSnapshot.exists() || profileSnapshot.data().status !== 'ativo' || !['membro', 'lider'].includes(profileSnapshot.data().perfil)) throw new Error('Seu perfil não está ativo para informar disponibilidade.');
     const scale = scaleSnapshot.data();
-    if (!isOpenWorship(scale)) throw new Error('Este culto não está mais disponível. Atualize a página.');
-    if ((profileSnapshot.data().igrejaId || null) !== (scale.igrejaId || null)) throw new Error('Este culto não pertence à sua igreja. Atualize a página.');
+    if (!isOpenWorship(scale)) throw new Error('Este evento não está mais disponível. Atualize a página.');
+    if ((profileSnapshot.data().igrejaId || null) !== (scale.igrejaId || null)) throw new Error('Este evento não pertence à sua igreja. Atualize a página.');
     if (scale.data !== expected.data || scale.horario !== expected.horario) throw new Error('A data ou o horário mudou. Atualize a página e selecione novamente.');
     const record = {
       usuarioId: uid, escalaId: scaleId, nome: profileSnapshot.data().nome,

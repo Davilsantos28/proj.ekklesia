@@ -26,7 +26,7 @@ export async function listScales() {
   const session = await getSession();
   assertAdmin(session);
   const rows = await scopedRows('escalas', session.igrejaId);
-  return rows.filter(scale => scale.tipo === 'Culto' && belongsTo(scale, session.igrejaId) && openScale(scale))
+  return rows.filter(scale => ['Culto', 'Evento', 'Ensaio'].includes(scale.tipo) && belongsTo(scale, session.igrejaId) && openScale(scale))
     .sort((a,b) => (a.data + a.horario).localeCompare(b.data + b.horario));
 }
 
@@ -36,7 +36,7 @@ export async function read(igrejaId, scaleId, now) {
   if (session.igrejaId !== igrejaId || !validId(scaleId)) throw new AgentError('unauthorized', 'Escala inválida para esta igreja.');
   const scales = await scopedRows('escalas', igrejaId);
   const scale = scales.find(item => item.id === scaleId);
-  if (!scale || scale.tipo !== 'Culto' || !openScale(scale, now)) throw new AgentError('missing', 'Selecione um culto futuro aberto da sua igreja.');
+  if (!scale || !['Culto', 'Evento', 'Ensaio'].includes(scale.tipo) || !openScale(scale, now)) throw new AgentError('missing', 'Selecione um evento futuro aberto da sua igreja.');
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - 90);
   const otherScales = scales.filter(item => item.id !== scaleId &&
@@ -121,7 +121,7 @@ export async function applySuggestions(analysis, expectedSession) {
     const scaleSnapshot = await transaction.get(scaleRef);
     if (!scaleSnapshot.exists()) throw new AgentError('missing', 'A escala não existe mais.');
     const scale = scaleSnapshot.data();
-    if (scale.tipo !== 'Culto' || !belongsTo(scale, session.igrejaId) || !openScale(scale) ||
+    if (!['Culto', 'Evento', 'Ensaio'].includes(scale.tipo) || !belongsTo(scale, session.igrejaId) || !openScale(scale) ||
         scaleVersion(scale) !== analysis.scaleVersion) {
       throw new AgentError('stale', 'A escala mudou depois da análise. Analise novamente antes de aplicar.');
     }

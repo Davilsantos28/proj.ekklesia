@@ -158,9 +158,36 @@ test('membro e administrador compartilham cadastros e respostas, com telas disti
     await page.locator('#record-form [type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('#form-error').textContent.includes('beneficiário'));
     await page.locator('#record-pixBeneficiario').fill('Congregação');
+    await page.locator('#campaign-qr-file').setInputFiles({name:'qr.png',mimeType:'image/png',buffer:fs.readFileSync('assets/logo-ekklesia.png')});
+    await page.locator('#campaign-qr-preview').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#campaign-qr-message').textContent.includes('Imagem pronta'));
+
     await page.locator('#record-form [type="submit"]').click();
     await page.locator('#record-dialog').waitFor({ state: 'hidden' });
     assert.ok(Object.values(state.campanhas).some(row => row.nome === 'Campanha nova' && row.entregue === 0));
+    assert.ok(Object.values(state.campanhas).some(row=>row.nome==='Campanha nova'&&row.qrCode.startsWith('data:image/png;base64,')));
+    role='lider';state.usuarios.member1.perfil='lider';
+    for(const [id,tipo] of [['e2','Evento'],['e3','Ensaio']]) state.escalas[id]={...state.escalas.e1,nome:tipo+' da comunidade',tipo};
+    await page.setViewportSize({width:1280,height:900});
+    await page.goto(base+'/pages/participacao-lider.html#disponibilidades');
+    await page.locator('#portal').waitFor({state:'visible'});
+    for(const id of ['e1','e2','e3']) {
+      await page.locator('#worship-select').selectOption(id);
+      await page.locator('#save-availability').click();
+      await page.locator('#availability-message').waitFor({state:'visible'});
+      await page.waitForFunction(id=>document.querySelector('#my-availability').textContent.includes(id==='e2'?'Evento da comunidade':id==='e3'?'Ensaio da comunidade':'Culto de domingo'),id);
+      assert.equal(state.disponibilidades['member1_'+id].disponivel,true);
+    }
+    await page.locator('.sidebar-menu a[href$="#campanhas"]').click();
+    const campaign=Object.entries(state.campanhas).find(([,r])=>r.nome==='Campanha nova')[0];
+    await page.locator('[data-donate="'+campaign+'"]').click();
+    await page.locator('#donation-content .donation-qr').waitFor({state:'visible'});
+    await page.locator('#close-donation').click();
+    await page.screenshot({path:path.join(os.tmpdir(),'ekklesia-leader-campaigns.png'),fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.screenshot({path:path.join(os.tmpdir(),'ekklesia-leader-participation-mobile.png'),fullPage:true});
+    role='administrador';state.usuarios.member1.perfil='membro';
     await page.goto(base + '/pages/membros.html');
     await page.locator('[data-action="edit"]').first().click();
     await page.locator('#member-nome').fill('Ana Atualizada');

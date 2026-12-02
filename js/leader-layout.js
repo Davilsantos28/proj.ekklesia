@@ -2,9 +2,9 @@ import {adminIcon} from './admin-icons.js';
 export function mountLeaderLayout(bindMenu=false) {
  const nav=document.querySelector('.sidebar-menu');nav.replaceChildren();
  const page=location.pathname.split('/').pop();
- for(const [href,label,icon]of [['inicio-lider.html','Início','home'],['membros.html','Membros','users'],['ministerios.html','Ministérios','ministry'],['celulas.html','Células','groups']]){
-  const a=document.createElement('a');a.href=href;a.className='menu-item'+(page===href?' active':'');
-  if(page===href)a.setAttribute('aria-current','page');
+ for(const [href,label,icon]of [['inicio-lider.html','Início','home'],['membros.html','Membros','users'],['ministerios.html','Ministérios','ministry'],['celulas.html','Células','groups'],['participacao-lider.html#disponibilidades','Minha disponibilidade','calendar'],['participacao-lider.html#campanhas','Contribuir em campanhas','heart']]){
+  const a=document.createElement('a');a.href=href;a.className='menu-item'+((page+location.hash===href || page===href)?' active':'');
+  if(page+location.hash===href || page===href)a.setAttribute('aria-current','page');
   const span=document.createElement('span');span.innerHTML=adminIcon(icon);a.append(span,document.createTextNode(label));nav.append(a);
  }
  document.querySelector('.notification-button')?.setAttribute('hidden','');

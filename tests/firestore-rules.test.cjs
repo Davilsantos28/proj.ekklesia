@@ -121,6 +121,20 @@ test('regras: leitura por perfil, privacidade e disponibilidades próprias', { s
     promotion.update(doc(approver,'usuarios','role-member'),{perfil:'lider',membroId:'linked-person'});
     await assertSucceeds(promotion.commit());
     const leaderDb=environment.authenticatedContext('role-member').firestore();
+    for (const tipo of ['Culto', 'Evento', 'Ensaio']) {
+      const escalaId = 'participacao-' + tipo;
+      await environment.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), 'escalas', escalaId), {...event, tipo, igrejaId:'church-a'});
+      });
+      const responseId = 'role-member_' + escalaId;
+      const record = {usuarioId:'role-member', escalaId, nome:'Pessoa', cultoNome:event.nome,
+        data:event.data, horario:event.horario, local:event.local, disponivel:true,
+        observacao:'Disponível', atualizadoEm:serverTimestamp(), igrejaId:'church-a'};
+      await assertSucceeds(setDoc(doc(leaderDb,'disponibilidades',responseId),record));
+      await assertFails(getDoc(doc(churchAdminB,'disponibilidades',responseId)));
+      await assertFails(setDoc(doc(leaderDb,'disponibilidades',responseId),{...record,igrejaId:'church-b'}));
+      await assertSucceeds(updateDoc(doc(leaderDb,'disponibilidades',responseId),{disponivel:false,atualizadoEm:serverTimestamp()}));
+    }
     await assertFails(deleteDoc(doc(leaderDb,'membros','linked-person')));
     await assertFails(updateDoc(doc(leaderDb,'membros','linked-person'),{nome:'Alterado'}));
     await assertFails(updateDoc(doc(leaderDb,'usuarios','role-member'),{perfil:'administrador'}));

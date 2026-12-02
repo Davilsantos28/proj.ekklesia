@@ -22,7 +22,7 @@ async function fixture({ ready = true, catalog = null } = {}) {
     getDoc:async ref=>({exists:()=>ref.name==='system'||catalog!==null,data:()=>ref.name==='system'?{migrationComplete:ready}:catalog}),
     setDoc:async(ref,value)=>writes.push({ref,value}),
     writeBatch(){const operations=[];return {set:(ref,value)=>operations.push({ref,value}),update:(ref,value)=>operations.push({ref,value}),delete:ref=>operations.push({ref}),commit:async()=>writes.push(...operations)};},runTransaction(){},serverTimestamp(){},Timestamp:{fromDate:value=>value},
-    publicMember(){},eventStart(row){return new Date(row.data+'T'+row.horario+':00-03:00');},isOpenWorship(){},safePaymentUrl(){},normalize(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim()}
+    publicMember(){},eventStart(row){return new Date(row.data+'T'+row.horario+':00-03:00');},isOpenWorship(){},safePaymentUrl(){},safeQrSource(){},normalize(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim()}
   };
   const dep=new vm.SyntheticModule(Object.keys(mock),function(){for(const[k,v]of Object.entries(mock))this.setExport(k,v);},{context});
   const module=new vm.SourceTextModule(fs.readFileSync('js/community-service.js','utf8'),{context});
